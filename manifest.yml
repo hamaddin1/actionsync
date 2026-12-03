@@ -1,0 +1,88 @@
+modules:
+  # Main surface: a byline item on every Confluence page. Opens the ActionSync
+  # panel listing the page's native task-list items and their Jira sync state.
+  confluence:contentBylineItem:
+    - key: actionsync-byline
+      title: ActionSync
+      resource: main
+      resolver:
+        function: resolver
+  # Jira side: on issues created by ActionSync, shows the source Confluence
+  # page and the original action-item text (found via the issue's remote link).
+  jira:issuePanel:
+    - key: actionsync-issue-panel
+      title: ActionSync source
+      icon: https://developer.atlassian.com/platform/forge/images/issue-panel-icon.svg
+      resource: main
+      resolver:
+        function: resolver
+  # Bonus prize target (Best Agents): a Rovo agent backed by one reusable action.
+  rovo:agent:
+    - key: actionsync-agent
+      name: ActionSync Assistant
+      description: >-
+        Answers questions about the action items on a Confluence page: how many
+        tasks it has, how many are done, and how many still need Jira issues.
+      prompt: >-
+        You are ActionSync Assistant. You help teams keep meeting action items
+        from getting lost. When the user gives you a Confluence page ID, use the
+        "Page task summary" action to find out how many native task-list items
+        that page contains, how many are complete, how many are already synced
+        to Jira issues by ActionSync, and how many are still pending. Report the
+        numbers clearly and, if any tasks are pending, tell the user they can
+        open the ActionSync byline item on that page to create the Jira issues
+        in one click. If the user has not given you a page ID, ask for one. Do
+        not invent numbers; only report what the action returns.
+      actions:
+        - page-task-summary
+  action:
+    - key: page-task-summary
+      name: Page task summary
+      description: >-
+        Counts the native Confluence task-list items on a page and reports how
+        many are complete, already synced to Jira, or still pending.
+      function: rovo
+      actionVerb: GET
+      inputs:
+        pageId:
+          title: Page ID
+          type: string
+          description: The numeric ID of the Confluence page to inspect.
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: rovo
+      handler: index.rovoAction
+resources:
+  - key: main
+    path: static/app/build
+    tunnel:
+      port: 3000
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/29523de1-8d51-45f9-943b-6e51f25ee354
+permissions:
+  scopes:
+    - storage:app
+    - read:confluence-content.all
+    - write:confluence-content
+    - read:confluence-user
+    # Granular Confluence scopes (the classic scopes above are NOT accepted
+    # by the Confluence content endpoints, which answer 401 "scope does not
+    # match"; these granular scopes are the documented counterparts).
+    # read:page:confluence is the documented scope for the REST API v2
+    # pages endpoint (GET /wiki/api/v2/pages/{id}), which replaced the
+    # removed v1 content-by-id endpoint (now HTTP 410 Gone):
+    - read:content:confluence
+    - read:content-details:confluence
+    - read:page:confluence
+    - read:user:confluence
+    - write:content:confluence
+    - write:comment:confluence
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+  content:
+    styles:
+      - 'unsafe-inline'
